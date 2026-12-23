@@ -1,0 +1,16 @@
+# Third-party notices
+
+This package bundles parts of Bob:
+
+- **Bob v1.1.1 binary** — `vendor/bob-linux-x86_64`
+  - Source: https://github.com/Bndrwe/bob/releases/tag/v1.1.1
+  - SHA-256: `ac8e9990103e0cabaada052241586de190082c1b7d0b679f98769a3d685bc47d`
+  - The unmodified release asset, also listed in `vendor/SHA256SUMS`.
+- **Bob MCP server and live preview** — `server/bob-mcp.py`, `server/bob-live.py`, `server/bob-live.html`
+  - Source: https://github.com/Bndrwe/bob (main branch, retrieved 2026-12-23, v1.1.1 release)
+- Bob is Copyright (c) Bndrwe and its contributors and is licensed under the MIT
+  License. The full text is in `vendor/LICENSE-bob`.
+
+`server/bob-run.py` is part of dsh-bob-studio, licensed under the MIT License
+in `LICENSE`. It runs the bundled Bob binary natively or inside Docker and
+rewrites paths that Bob should see inside the container.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bob 3D builder",
+    "description": "Adds Bob modeling and rendering to chat as tools. Describe a part or scene; the agent writes a short .pipe script, checks that the mesh is watertight, exports GLB/STL/OBJ/3MF and renders PNG, GIF or animation. Ships Bob 1.1.1 and its MCP server: Linux x86-64 runs natively; Windows and macOS need Docker Desktop and Python 3.8+. Default output is ~/bob-studio. A full 1080p render can take minutes; eval exports only the last part unless scene is true."
+  }
+}

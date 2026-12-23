@@ -1,0 +1,56 @@
+{
+  "name": "dsh-bob-studio",
+  "version": "1.0.0",
+  "description": "Bob 3D modeling and rendering tools for DeepSeek Harness: describe a part or scene, and the agent checks the mesh and renders it.",
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale",
+    "server",
+    "vendor",
+    "assets",
+    "screenshots.json",
+    "README.md",
+    "README.zh.md",
+    "LICENSE",
+    "NOTICE",
+    "icon.svg"
+  ],
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "3d",
+    "modeling",
+    "rendering",
+    "mcp",
+    "bob"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qinjiawang/dsh-bob-studio.git"
+  },
+  "homepage": "https://github.com/qinjiawang/dsh-bob-studio#readme",
+  "bugs": {
+    "url": "https://github.com/qinjiawang/dsh-bob-studio/issues"
+  },
+  "author": "qinjiawang",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

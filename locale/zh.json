@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bob 3D 建模",
+    "description": "把 Bob 建模与渲染接入对话：描述零件或场景，助手会写简短的 .pipe 脚本、检查模型是否封闭、导出 GLB/STL/OBJ/3MF 并渲染 PNG、GIF 或动画。内置 Bob 1.1.1 与官方 MCP 服务：Linux x86-64 直接运行；Windows 和 macOS 需要 Docker Desktop 与 Python 3.8+。默认输出到 ~/bob-studio。1080p 完整渲染可能需要几分钟；eval 默认只导出最后一个零件，要导出全部请设 scene=true。"
+  }
+}
