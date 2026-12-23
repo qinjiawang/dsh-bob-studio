@@ -75,6 +75,29 @@ resolved, previews the composition, then renders the final image and exports.
 - A 1920×1080, 128 spp interior render can take minutes on CPU; start with
   `preview: true` or a smaller size when iterating.
 
+## Visual panel: Bob studio
+
+The plugin adds **Bob studio** to the DSH sidebar. Open it to get:
+
+- a prompt box with example requests, and a button that opens a new chat with
+  the request filled in (press Enter in that chat to start the generation);
+- a live environment check: Python, and on Windows/macOS whether Docker Desktop
+  is running; a failed check shows what to fix and a **Check again** button;
+- a gallery of recent renders and self-contained model files (GLB, STL, 3MF)
+  from the default output folder. Images open full-size in a new tab; model
+  files are downloadable there. OBJ/glTF files with separate companion files
+  are not listed, so downloads are complete.
+
+The panel lists only the default output directory (`~/bob-studio`, or the
+`outputDir` configured for the plugin). If the assistant writes files to a
+  different `cwd`, they do not appear in this gallery. The panel's status and file
+endpoints are local-only: the DSH page must be opened from the same machine
+(`127.0.0.1`).
+
+Until the environment check reports ready, the panel's opening button is
+disabled and a visible note explains the current state (checking, unavailable,
+or what to start). The gallery stays readable in that state.
+
 ## How it runs
 
 The bundle contains a small Host plugin (`index.js`), Bob's MCP server
@@ -89,6 +112,10 @@ binary (`vendor/bob-linux-x86_64`).
 - The Host plugin registers one MCP server named `bob` through DSH's
   `mcpManager`; disabling or removing the plugin removes its tools. Nothing is
   written to your profile when the plugin is off.
+- The **Bob studio** panel is a separate Client entry in the same bundle. It
+  reads `/bob-studio/status` and `/bob-studio/files` from the Host and opens a
+  new chat through DSH's own session service; it never starts the agent by
+  itself.
 
 ## Configuration
 
@@ -119,7 +146,9 @@ profile's `cordis.patch.yml` (the plugin's row id is `bob-mcp`):
   `py -3 --version` (Windows) or `python3 --version` works, then set `python`
   in the row config if needed.
 - **"Docker Desktop is not running"** — start Docker Desktop, wait until its
-  engine is ready, and retry the tool call.
+  engine is ready, and retry the tool call. Bob studio shows the same check; it
+  remains usable as a gallery while Docker is down, but generating or rendering
+  needs the engine. On Linux x86-64 Docker is not used at all.
 - **First call is slow or fails while building** — the plugin builds the
   scratch image `dsh-bob:1.1.1` from the bundled binary; check `docker version`
   works in a terminal.

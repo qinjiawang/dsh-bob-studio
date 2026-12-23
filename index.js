@@ -3,9 +3,10 @@ import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createStudioRoutes, PREFIX } from './studio-server.js'
 
 export const name = 'dsh-bob-studio'
-export const inject = ['mcpManager']
+export const inject = ['mcpManager', 'webServer']
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const WINDOWS = process.platform === 'win32'
@@ -31,6 +32,21 @@ function pythonWorks(command, args) {
   const text = `${result.stdout || ''}\n${result.stderr || ''}`
   const match = /Python\s+(\d+)\.(\d+)/.exec(text)
   return Boolean(match && (Number(match[1]) > 3 || (Number(match[1]) === 3 && Number(match[2]) >= 8)))
+}
+
+function pythonVersionOf(command, args) {
+  let result
+  try {
+    result = spawnSync(command, [...args, '--version'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+    })
+  } catch {
+    return null
+  }
+  const match = /Python\s+\d+\.\d+(?:\.\d+)?/.exec(`${result.stdout || ''}\n${result.stderr || ''}`)
+  return match ? match[0] : null
 }
 
 function findPython(config) {
@@ -83,7 +99,7 @@ function dockerLauncher(python) {
 }
 
 function bobExecutable(config, python) {
-  if (config.bob) return String(config.bob)
+  if (config.bob) return expandHome(String(config.bob))
   if (process.platform === 'linux' && process.arch === 'x64') {
     const file = join(ROOT, 'vendor', 'bob-linux-x86_64')
     if (!existsSync(file)) throw new Error('Bob 3D 建模缺少内置的 Bob 二进制文件 vendor/bob-linux-x86_64，请重新安装插件。')
@@ -101,6 +117,7 @@ function outputDirectory(config) {
 
 export function apply(ctx, config = {}) {
   const python = findPython(config)
+  const pythonVersion = pythonVersionOf(python.command, python.args)
   const outDir = outputDirectory(config)
   const bob = bobExecutable(config, python)
   const serverName = config.serverName ? String(config.serverName) : 'bob'
@@ -116,5 +133,13 @@ export function apply(ctx, config = {}) {
     },
     toolCallTimeoutMs: Number(config.toolCallTimeoutMs) || 1200000,
     startupTimeoutMs: Number(config.startupTimeoutMs) || 30000,
+  })
+
+  const studioHandler = createStudioRoutes({ outDir, config, python, pythonVersion, bob })
+  ctx.effect(() => {
+    const dispose = ctx.webServer.register({ kind: 'prefix', path: PREFIX, handler: studioHandler })
+    return () => {
+      if (typeof dispose === 'function') dispose()
+    }
   })
 }

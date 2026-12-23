@@ -1,18 +1,21 @@
 {
   "name": "dsh-bob-studio",
-  "version": "1.0.0",
-  "description": "Bob 3D modeling and rendering tools for DeepSeek Harness: describe a part or scene, and the agent checks the mesh and renders it.",
+  "version": "1.1.0",
+  "description": "Bob 3D modeling and rendering tools for DeepSeek Harness, with a Bob studio panel: describe a part or scene, and the agent checks the mesh and renders it.",
   "license": "MIT",
   "type": "module",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "studio-server.js",
+    "client.js",
     "cordis.patch.yml",
     "locale",
     "server",
@@ -51,6 +54,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
     }
   }
 }
