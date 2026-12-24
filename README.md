@@ -38,14 +38,20 @@ The plugin exposes these tools (under the `bob` MCP server):
 - **Python 3.8+**. The Windows `py` launcher or `python` on `PATH` is detected
   automatically. The plugin starts Bob's MCP server with it.
 - **Linux x86-64:** nothing else; the bundled Bob binary runs natively.
-- **Windows x86-64 and macOS:** **Docker Desktop** (or another Docker engine)
-  must be installed and running. Bob is a Linux binary, so the plugin runs it in
-  a tiny scratch image built locally on first use.
-- **Apple Silicon:** works only through Docker's `linux/amd64` emulation and is
-  untested. Native ARM builds are not included.
+- **Windows x86-64 and macOS:** an official native Bob installed in the standard
+  location (`%USERPROFILE%\.local\bin\bob.exe` on Windows, `~/.local/bin/bob` on
+  macOS) is detected automatically and needs no Docker. Otherwise **Docker
+  Desktop** (or another Docker engine) must be installed and running: the plugin
+  runs the bundled Linux binary in a tiny scratch image built locally on first
+  use.
+- **Apple Silicon:** the official native macOS Bob is preferred when installed;
+  without it, only Docker's `linux/amd64` emulation is available and untested.
+  Native ARM Bob builds are not shipped with this plugin.
 
 No separate Bob installation is needed: the official Bob 1.1.1 binary and MCP
-server are bundled (MIT, see [NOTICE](NOTICE)).
+server are bundled (MIT, see [NOTICE](NOTICE)). Native Windows/macOS Bob builds
+from upstream are still marked experimental; you may install one (Bob 1.2.1 or
+newer) if you want to avoid Docker (see Configuration).
 
 ## Install
 
@@ -58,8 +64,8 @@ dsh plugin --profile web add dsh-bob-studio
 
 The Desktop app uses its own profile; install there through **Plugins → Add
 plugin** instead of the terminal. If DSH asks for a restart, restart it once,
-then open a new session. The first tool call may take a little longer because
-the local Docker image is built once.
+then open a new session. If the Docker fallback is used, the first tool call may
+take a little longer because the local Docker image is built once.
 
 ## Use
 
@@ -81,8 +87,9 @@ The plugin adds **Bob studio** to the DSH sidebar. Open it to get:
 
 - a prompt box with example requests, and a button that opens a new chat with
   the request filled in (press Enter in that chat to start the generation);
-- a live environment check: Python, and on Windows/macOS whether Docker Desktop
-  is running; a failed check shows what to fix and a **Check again** button;
+- a live environment check: Python, the resolved Bob engine (bundled, local,
+  custom, or Docker), and its version when available; when Docker is selected
+  but not running, a failed check shows what to fix and a **Check again** button;
 - a gallery of recent renders and self-contained model files (GLB, STL, 3MF)
   from the default output folder. Images open full-size in a new tab; model
   files are downloadable there. OBJ/glTF files with separate companion files
@@ -90,7 +97,7 @@ The plugin adds **Bob studio** to the DSH sidebar. Open it to get:
 
 The panel lists only the default output directory (`~/bob-studio`, or the
 `outputDir` configured for the plugin). If the assistant writes files to a
-  different `cwd`, they do not appear in this gallery. The panel's status and file
+different `cwd`, they do not appear in this gallery. The panel's status and file
 endpoints are local-only: the DSH page must be opened from the same machine
 (`127.0.0.1`).
 
@@ -105,7 +112,9 @@ The bundle contains a small Host plugin (`index.js`), Bob's MCP server
 binary (`vendor/bob-linux-x86_64`).
 
 - On **Linux x86-64** Bob runs directly from the package.
-- On **Windows and macOS** the plugin writes a small launcher that runs
+- On **Windows and macOS**, Bob selection is: an explicit `bob` config, then an
+  official native Bob at the standard installer path (probed with `bob version`),
+  then Docker. The Docker fallback writes a small launcher that runs
   `server/bob-run.py`. It builds `dsh-bob:1.1.1` from `vendor/Dockerfile` if it
   is missing, mounts the current folder at `/work`, mounts any extra absolute
   paths, and rewrites their arguments. The current folder is the tool's `cwd`.
@@ -128,13 +137,22 @@ profile's `cordis.patch.yml` (the plugin's row id is `bob-mcp`):
     python: C:\Python311\python.exe   # or a command on PATH; auto-detected when omitted
     pythonArgs: []                     # e.g. [ -3 ] when python is the py launcher
     outputDir: D:\bob-work             # default: ~/bob-studio
-    bob: C:\Users\me\.local\bin\bob.cmd # use an existing Bob instead of the bundled one
+    bob: C:\Users\me\.local\bin\bob.exe # optional: force a specific Bob instead of auto-detection
     serverName: bob                    # MCP namespace; change if "bob" is already taken
     toolCallTimeoutMs: 1200000         # default: 20 minutes
 ```
 
-- `bob` may point to the `bob.cmd` installed by Bob's own Windows installer
-  (WSL) if you prefer that over Docker.
+- `bob` is optional. Without it, the plugin uses the bundled binary on Linux
+  x86-64, otherwise tries an official native Bob at the standard installer path,
+  and falls back to Docker. Setting `bob` forces that command instead.
+- `bob` may point to the native exe, or to the `bob.cmd` generated by Bob's own
+  Windows installer when it falls back to WSL.
+- To install upstream's native Bob, use its official installer. On Windows:
+  `irm https://raw.githubusercontent.com/bndrwe/bob/main/tools/install.ps1 | iex`.
+  It puts `bob.exe` in `%USERPROFILE%\.local\bin` when the native build runs;
+  otherwise it falls back to WSL and a `bob.cmd` wrapper (set `bob` manually to
+  that wrapper). On macOS it installs `~/.local/bin/bob` when the native build
+  runs.
 - `python` runs Bob's MCP server, not Bob itself. On Windows the `py` launcher
   is tried first, then `python`, then `python3`.
 - The environment variable `DSH_BOB_PYTHON` is also honored when `python` is not
@@ -148,12 +166,14 @@ profile's `cordis.patch.yml` (the plugin's row id is `bob-mcp`):
 - **"Docker Desktop is not running"** — start Docker Desktop, wait until its
   engine is ready, and retry the tool call. Bob studio shows the same check; it
   remains usable as a gallery while Docker is down, but generating or rendering
-  needs the engine. On Linux x86-64 Docker is not used at all.
+  needs the engine. If the panel reports **Local Bob**, Docker is not consulted.
+  On Linux x86-64 Docker is not used at all.
 - **First call is slow or fails while building** — the plugin builds the
   scratch image `dsh-bob:1.1.1` from the bundled binary; check `docker version`
-  works in a terminal.
-- **"bob was not found"** — only happens when `bob` is set explicitly; point it
-  at a real executable.
+  works in a terminal. This path is used only when no local Bob was resolved.
+- **"bob was not found"** — the configured `bob` path (or an auto-detected local
+  Bob) is missing or failed its `bob version` check. Fix the path, reinstall the
+  native Bob, or remove the `bob` config to allow the Docker fallback.
 - **A render times out** — use `preview: true`, reduce `size` or `spp`, or raise
   `toolCallTimeoutMs`.
 

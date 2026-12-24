@@ -1,7 +1,7 @@
 {
   "name": "dsh-bob-studio",
-  "version": "1.1.0",
-  "description": "Bob 3D modeling and rendering tools for DeepSeek Harness, with a Bob studio panel: describe a part or scene, and the agent checks the mesh and renders it.",
+  "version": "1.2.0",
+  "description": "Bob 3D modeling and rendering tools for DeepSeek Harness, with a Bob studio panel: auto-detects a native Bob install, otherwise uses Docker; describe a part or scene, and the agent checks the mesh and renders it.",
   "license": "MIT",
   "type": "module",
   "main": "index.js",

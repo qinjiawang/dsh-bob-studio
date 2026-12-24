@@ -50,10 +50,12 @@ window.__ModuleLoader__.load({
         'mode.docker': 'Docker Desktop',
         'mode.needDocker': '需要 Docker Desktop',
         'mode.custom': '自定义 Bob',
+        'mode.system': '本机 Bob',
         'banner.dockerNotRunning': '已检测到 Docker，但引擎没有运行。请先启动 Docker Desktop，等它启动完成后点击“重新检测”。',
         'banner.dockerNotInstalled': '没有找到 Docker。请安装并启动 Docker Desktop；或者改用 Linux。',
         'banner.dockerError': '无法检查 Docker 状态。请确认 Docker Desktop 已安装并正在运行。',
         'banner.customMissing': '找不到配置的自定义 Bob 可执行文件。请检查插件配置里的 bob 路径。',
+        'banner.systemMissing': '自动发现的本机 Bob 可执行文件不见了。请重新安装 Bob，或改用 Docker。',
         'banner.statusError': '无法读取插件状态：{message}',
         'gallery.title': '最近生成',
         'gallery.refresh': '刷新',
@@ -109,10 +111,12 @@ window.__ModuleLoader__.load({
         'mode.docker': 'Docker Desktop',
         'mode.needDocker': 'Docker Desktop needed',
         'mode.custom': 'Custom Bob',
+        'mode.system': 'Local Bob',
         'banner.dockerNotRunning': 'Docker was found, but the engine is not running. Start Docker Desktop, wait for it to finish starting, then click “Check again”.',
         'banner.dockerNotInstalled': 'Docker was not found. Install and start Docker Desktop, or use Linux.',
         'banner.dockerError': 'Could not check Docker. Make sure Docker Desktop is installed and running.',
         'banner.customMissing': 'The configured custom Bob executable was not found. Check the bob path in the plugin configuration.',
+        'banner.systemMissing': 'The auto-detected local Bob executable is missing. Reinstall Bob or use Docker.',
         'banner.statusError': 'Could not read plugin status: {message}',
         'gallery.title': 'Recent results',
         'gallery.refresh': 'Refresh',
@@ -266,6 +270,7 @@ window.__ModuleLoader__.load({
         let mode = t('mode.docker')
         if (runtime.mode === 'native') mode = t('mode.native')
         else if (runtime.mode === 'custom') mode = t('mode.custom')
+        else if (runtime.mode === 'system') mode = t('mode.system')
         else if (runtime.mode === 'docker' && runtime.ready !== true) mode = t('mode.needDocker')
         label = ready ? `${t('status.ready')} · ${mode}` : `${t('status.notReady')} · ${mode}`
         kind = ready ? 'ok' : 'warn'
@@ -295,6 +300,8 @@ window.__ModuleLoader__.load({
       let text = t('banner.dockerError')
       if (runtime.mode === 'custom') {
         text = t('banner.customMissing')
+      } else if (runtime.mode === 'system') {
+        text = t('banner.systemMissing')
       } else {
         const reason = runtime.docker && runtime.docker.reason
         if (reason === 'not-running') text = t('banner.dockerNotRunning')

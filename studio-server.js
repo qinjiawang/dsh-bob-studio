@@ -6,7 +6,6 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 /** Route prefix owned by the Bob studio panel. */
 export const PREFIX = '/bob-studio'
 
-const BOB_VERSION = '1.1.1'
 const MAX_FILES = 60
 const SCAN_LIMIT = 500
 const KINDS = {
@@ -229,19 +228,28 @@ function customBobExists(value) {
   return false
 }
 
-export function createStudioRoutes({ outDir, config, python, pythonVersion, bob }) {
-  const custom = Boolean(config?.bob)
-  const customPath = custom ? String(bob ?? config.bob) : ''
-  const native = process.platform === 'linux' && process.arch === 'x64'
+export function createStudioRoutes({ outDir, config, python, pythonVersion, bob, bobMode, bobVersion }) {
+  const mode =
+    bobMode ||
+    (config?.bob ? 'custom' : process.platform === 'linux' && process.arch === 'x64' ? 'native' : 'docker')
+  const customPath = mode === 'custom' ? String(bob ?? config?.bob ?? '') : ''
 
   async function runtime() {
-    if (custom) {
+    if (mode === 'custom') {
       if (!customBobExists(customPath)) {
         return { mode: 'custom', ready: false, reason: 'custom-missing', detail: '找不到自定义 Bob 可执行文件' }
       }
       return { mode: 'custom', ready: true, detail: '使用配置的 Bob 可执行文件' }
     }
-    if (native) return { mode: 'native', ready: true, detail: '内置 Bob 1.1.1，Linux 原生运行' }
+    if (mode === 'native') {
+      return { mode: 'native', ready: true, detail: `内置 Bob ${bobVersion || '1.1.1'}，Linux 原生运行` }
+    }
+    if (mode === 'system') {
+      if (!bob || !existsSync(String(bob))) {
+        return { mode: 'system', ready: false, reason: 'system-missing', detail: '找不到自动发现的本机 Bob' }
+      }
+      return { mode: 'system', ready: true, detail: '自动发现的本机 Bob' }
+    }
     const docker = await checkDocker()
     return {
       mode: 'docker',
@@ -263,7 +271,7 @@ export function createStudioRoutes({ outDir, config, python, pythonVersion, bob 
         const runtimeState = await runtime()
         return sendJson(res, 200, {
           ok: true,
-          bobVersion: BOB_VERSION,
+          bobVersion: bobVersion || null,
           outputDir: outDir,
           platform: `${process.platform}-${process.arch}`,
           python: { command: python.command, version: pythonVersion || null },

@@ -35,12 +35,16 @@ MCP 工具接入 DeepSeek Harness。你描述需求，助手会写一段简短�
 - **Python 3.8+**。Windows 上会自动寻找 `py` 启动器或 PATH 里的 `python`；Bob 的
   MCP 服务由它启动。
 - **Linux x86-64**：直接运行内置的 Bob 二进制，不需要其他依赖。
-- **Windows x86-64 与 macOS**：需要**已启动的 Docker Desktop**（或其他 Docker
-  引擎）。Bob 是 Linux 二进制，插件会在首次调用时用内置文件构建一个极小的本地镜像来运行它。
-- **Apple Silicon**：只能通过 Docker 的 `linux/amd64` 模拟运行，尚未验证；未包含 ARM 原生版本。
+- **Windows x86-64 与 macOS**：如果官方原生 Bob 安装在标准位置（Windows 为
+  `%USERPROFILE%\.local\bin\bob.exe`，macOS 为 `~/.local/bin/bob`），插件会自动发现并
+  直接使用，不需要 Docker。否则需要**已启动的 Docker Desktop**（或其他 Docker 引擎）；
+  Bob 是 Linux 二进制，插件会在首次调用时用内置文件构建一个极小的本地镜像来运行它。
+- **Apple Silicon**：安装了官方原生 macOS Bob 时优先使用；否则只能通过 Docker 的
+  `linux/amd64` 模拟运行，尚未验证；插件本身未包含 ARM 原生版本。
 
 无需单独安装 Bob：包内带有官方 Bob 1.1.1 二进制和 MCP 服务（MIT 许可，见
-[NOTICE](NOTICE)）。
+[NOTICE](NOTICE)）。上游的原生 Windows/macOS Bob 仍标记为实验性；如果你想避开 Docker，
+可以自行安装 Bob 1.2.1 或更新版本（见“配置”）。
 
 ## 安装
 
@@ -52,8 +56,8 @@ dsh plugin --profile web add dsh-bob-studio
 ```
 
 Desktop 使用自己的配置，请通过**插件 → 添加插件**安装，不要用终端命令装到 web
-配置。如果 DSH 提示需要重启，请重启一次，然后打开新会话。首次调用工具时会构建一次
-本地 Docker 镜像，可能稍慢。
+配置。如果 DSH 提示需要重启，请重启一次，然后打开新会话。如果使用 Docker 回退，首次调用
+工具时会构建一次本地 Docker 镜像，可能稍慢。
 
 ## 使用
 
@@ -72,8 +76,8 @@ Desktop 使用自己的配置，请通过**插件 → 添加插件**安装，不
 
 - 需求输入框和示例需求；点击按钮会打开一个新会话并填好需求（在新会话按回车
   才会开始生成）；
-- 实时环境检测：Python 版本，以及 Windows/macOS 上 Docker Desktop 是否在运行；
-  未就绪时会显示说明和“重新检测”按钮；
+- 实时环境检测：Python、最终选用的 Bob 引擎（内置、本机、自定义或 Docker），以及能
+  获取到的 Bob 版本；在选用 Docker 但未启动时，未就绪会显示说明和“重新检测”按钮；
 - “最近生成”画廊：显示默认输出目录里的渲染图和自包含的模型文件（GLB、STL、3MF），
   图片可在新标签页打开，模型文件可直接下载。带有独立材质的 OBJ/glTF 不会列出，
   以免下载不完整。
@@ -92,9 +96,11 @@ Desktop 使用自己的配置，请通过**插件 → 添加插件**安装，不
 二进制（`vendor/bob-linux-x86_64`）。
 
 - **Linux x86-64**：直接运行包内二进制。
-- **Windows 与 macOS**：插件生成一个小启动器，调用 `server/bob-run.py`。它会在需要时用
-  `vendor/Dockerfile` 构建 `dsh-bob:1.1.1`，把当前文件夹挂载到 `/work`，把额外的绝对路径
-  挂载进容器并改写参数。当前文件夹就是工具调用时的 `cwd`。
+- **Windows 与 macOS**：Bob 的选用顺序是：显式 `bob` 配置 → 官方安装器标准位置下的原生
+  Bob（用 `bob version` 探测）→ Docker。Docker 回退会生成一个小启动器，调用
+  `server/bob-run.py`。它会在需要时用 `vendor/Dockerfile` 构建 `dsh-bob:1.1.1`，把当前
+  文件夹挂载到 `/work`，把额外的绝对路径挂载进容器并改写参数。当前文件夹就是工具调用时的
+  `cwd`。
 - Host 插件通过 DSH 的 `mcpManager` 注册一个名为 `bob` 的 MCP 服务器；关闭或卸载插件会
   移除这些工具。插件关闭时不会向配置写入任何内容。
 - **Bob 工作室** 面板是同一个包里的 Client 入口：它从 Host 读取
@@ -112,12 +118,19 @@ Desktop 使用自己的配置，请通过**插件 → 添加插件**安装，不
     python: C:\Python311\python.exe   # 或 PATH 中的命令；省略时自动检测
     pythonArgs: []                     # 例如 python 是 py 启动器时写 [ -3 ]
     outputDir: D:\bob-work             # 默认 ~/bob-studio
-    bob: C:\Users\me\.local\bin\bob.cmd # 使用已有 Bob，而不是内置启动器
+    bob: C:\Users\me\.local\bin\bob.exe # 可选：强制指定 Bob，而不是自动检测
     serverName: bob                    # MCP 命名空间；如 "bob" 被占用可改名
     toolCallTimeoutMs: 1200000         # 默认 20 分钟
 ```
 
-- `bob` 可以指向 Bob 官方 Windows 安装器生成的 `bob.cmd`（WSL 方案），如果你更想用它而不是 Docker。
+- `bob` 是可选的。不设置时，Linux x86-64 使用内置二进制；其他系统先尝试标准安装位置的
+  原生 Bob，再回退到 Docker。设置 `bob` 会强制使用该命令。
+- `bob` 可以指向原生 exe，或指向 Bob 官方 Windows 安装器在 WSL 回退时生成的 `bob.cmd`。
+- 安装上游原生 Bob：使用官方安装器。Windows 上可运行
+  `irm https://raw.githubusercontent.com/bndrwe/bob/main/tools/install.ps1 | iex`。
+  原生版本能运行时，安装器会把 `bob.exe` 放进 `%USERPROFILE%\.local\bin`；否则会回退到
+  WSL 并生成 `bob.cmd`（需要把 `bob` 手动指向该包装器）。macOS 上原生版本能运行时会安装到
+  `~/.local/bin/bob`。
 - `python` 用来启动 Bob 的 MCP 服务，不是 Bob 本身。Windows 上会依次尝试 `py`、`python`、
   `python3`。
 - 未在行配置中设置 `python` 时，也会读取环境变量 `DSH_BOB_PYTHON`。
@@ -128,10 +141,11 @@ Desktop 使用自己的配置，请通过**插件 → 添加插件**安装，不
   `py -3 --version`（Windows）或 `python3 --version` 可用；必要时在行配置里写 `python`。
 - **“Docker Desktop is not running”**：启动 Docker Desktop，等引擎就绪后重试工具调用。
   Bob 工作室会显示同样的检测；Docker 未运行时仍可浏览画廊，但生成和渲染需要引擎。
-  Linux x86-64 完全不依赖 Docker。
+  如果面板显示“本机 Bob”，就不会再检查 Docker。Linux x86-64 完全不依赖 Docker。
 - **首次调用很慢或构建失败**：插件正在用内置二进制构建 `dsh-bob:1.1.1`；先在终端确认
-  `docker version` 正常。
-- **“bob was not found”**：只会出现在手动设置了 `bob` 的情况，指向一个真实可执行文件即可。
+  `docker version` 正常。只有未找到本机 Bob 时才会走这条路径。
+- **“bob was not found”**：手动配置的 `bob`（或自动发现的本机 Bob）缺失，或未通过
+  `bob version` 探测。修正路径、重装原生 Bob，或者去掉 `bob` 配置，让插件回退到 Docker。
 - **渲染超时**：用 `preview: true`，降低 `size` 或 `spp`，或调大 `toolCallTimeoutMs`。
 
 ## 致谢与许可

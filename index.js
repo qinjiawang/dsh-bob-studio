@@ -10,6 +10,7 @@ export const inject = ['mcpManager', 'webServer']
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const WINDOWS = process.platform === 'win32'
+const BUNDLED_BOB_VERSION = '1.1.1'
 
 function expandHome(value) {
   if (value === '~') return homedir()
@@ -98,15 +99,46 @@ function dockerLauncher(python) {
   return file
 }
 
-function bobExecutable(config, python) {
-  if (config.bob) return expandHome(String(config.bob))
+function bobVersionOf(command) {
+  const text = String(command)
+  if (WINDOWS && /\.(cmd|bat)$/i.test(text)) return null
+  let result
+  try {
+    result = spawnSync(text, ['version'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 10000,
+    })
+  } catch {
+    return null
+  }
+  if (result.error || result.status !== 0) return null
+  const match = /\bbob\s+(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/i.exec(`${result.stdout || ''}\n${result.stderr || ''}`)
+  return match ? match[1] : null
+}
+
+function installedBob() {
+  if (process.platform !== 'win32' && process.platform !== 'darwin') return null
+  const path = join(homedir(), '.local', 'bin', process.platform === 'win32' ? 'bob.exe' : 'bob')
+  if (!existsSync(path)) return null
+  const version = bobVersionOf(path)
+  return version ? { path, version } : null
+}
+
+function resolveBobSelection(config, python) {
+  if (config.bob) {
+    const path = expandHome(String(config.bob))
+    return { mode: 'custom', path, version: bobVersionOf(path) }
+  }
   if (process.platform === 'linux' && process.arch === 'x64') {
     const file = join(ROOT, 'vendor', 'bob-linux-x86_64')
     if (!existsSync(file)) throw new Error('Bob 3D 建模缺少内置的 Bob 二进制文件 vendor/bob-linux-x86_64，请重新安装插件。')
     chmodSync(file, 0o755)
-    return file
+    return { mode: 'native', path: file, version: bobVersionOf(file) || BUNDLED_BOB_VERSION }
   }
-  return dockerLauncher(python)
+  const installed = installedBob()
+  if (installed) return { mode: 'system', path: installed.path, version: installed.version }
+  return { mode: 'docker', path: dockerLauncher(python), version: BUNDLED_BOB_VERSION }
 }
 
 function outputDirectory(config) {
@@ -119,7 +151,8 @@ export function apply(ctx, config = {}) {
   const python = findPython(config)
   const pythonVersion = pythonVersionOf(python.command, python.args)
   const outDir = outputDirectory(config)
-  const bob = bobExecutable(config, python)
+  const bobSelection = resolveBobSelection(config, python)
+  const bob = bobSelection.path
   const serverName = config.serverName ? String(config.serverName) : 'bob'
   ctx.mcpManager.register(serverName, {
     transport: 'stdio',
@@ -135,7 +168,15 @@ export function apply(ctx, config = {}) {
     startupTimeoutMs: Number(config.startupTimeoutMs) || 30000,
   })
 
-  const studioHandler = createStudioRoutes({ outDir, config, python, pythonVersion, bob })
+  const studioHandler = createStudioRoutes({
+    outDir,
+    config,
+    python,
+    pythonVersion,
+    bob,
+    bobMode: bobSelection.mode,
+    bobVersion: bobSelection.version,
+  })
   ctx.effect(() => {
     const dispose = ctx.webServer.register({ kind: 'prefix', path: PREFIX, handler: studioHandler })
     return () => {
